@@ -78,6 +78,24 @@ def load_feeds(raw_bytes):
 # STEP 2: THE RULES (same as my Assignment 4 workflow)
 # ---------------------------------------------------------------
 RANK = {"OK": 0, "WARNING": 1, "CRITICAL": 2}
+LABEL = {"OK": "✓ READY", "WARNING": "! CHECK", "CRITICAL": "✕ STOP"}
+
+LOGO_SVG = (
+    '<svg viewBox="0 0 120 124" width="54" height="56">'
+    '<rect x="26" y="34" width="16" height="78" rx="5" fill="#111"/>'
+    '<rect x="52" y="34" width="16" height="78" rx="5" fill="#111"/>'
+    '<rect x="78" y="34" width="16" height="78" rx="5" fill="#111"/>'
+    '<rect x="24" y="22" width="30" height="9" rx="4.5" fill="#1D5FC4"/>'
+    '<rect x="66" y="22" width="30" height="9" rx="4.5" fill="#1D5FC4"/></svg>'
+)
+BRAND_CSS = """<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@900&family=Lato:wght@400;700&display=swap');
+html, body, [class*="css"] { font-family: 'Lato', sans-serif; }
+.fc-head { display:flex; align-items:center; gap:14px; margin-top:-10px; }
+.fc-word { font-family:'Inter',sans-serif; font-weight:900; font-size:46px; letter-spacing:.03em; text-transform:uppercase; color:#111; }
+.fc-tag { font-family:'Inter',sans-serif; font-weight:900; text-transform:uppercase; letter-spacing:.06em; color:#1D5FC4; margin:2px 0 14px 70px; }
+h2, h3 { font-family:'Inter',sans-serif !important; font-weight:900 !important; text-transform:uppercase; letter-spacing:.02em; }
+</style>"""
 
 
 def check_feed(row):
@@ -187,7 +205,7 @@ def ask_gemini(problems, api_key):
             f"Flags: {'; '.join(p['flags'])}"
         )
     prompt = (
-        "You are Madison, a data quality assistant for an investment data operations analyst. "
+        "You are FeedCheck, a data quality assistant for an investment data operations analyst. "
         "These overnight vendor feeds failed checks against their own normal pattern.\n"
         + "\n".join(lines)
         + "\nFor EACH feed reply with JSON only: a list of objects with keys "
@@ -274,20 +292,20 @@ def esc(s):
 
 
 def build_html(results):
-    colors = {"CRITICAL": "#fde2e2", "WARNING": "#fff3cd", "OK": "#e3f6e8"}
+    colors = {"CRITICAL": "#F6DAD6", "WARNING": "#FCEFC4", "OK": "#D8EEE9"}
     rows = ""
     for r in results:
         rows += (
             f"<tr style='background:{colors[r['final_status']]}'><td><b>{esc(r['feed'])}</b></td>"
-            f"<td><b>{r['final_status']}</b></td><td>{r['rows_today']} / {r['baseline_rows']} ({r['row_change_pct']}%)</td>"
+            f"<td><b>{LABEL[r['final_status']]}</b></td><td>{r['rows_today']} / {r['baseline_rows']} ({r['row_change_pct']}%)</td>"
             f"<td>{r['blank_percent']:g}%</td><td>{r['hours_late']:g}h</td>"
             f"<td>{esc(r['explanation'])}</td><td>{esc(r['action'])}</td></tr>"
         )
     return (
         "<html><body style='font-family:Arial,sans-serif;max-width:1000px;margin:auto;padding:20px'>"
-        f"<h1>Madison Morning Feed Check: {date.today()}</h1>"
+        f"<h1>FeedCheck Morning Feed Check: {date.today()}</h1>"
         "<table border='1' cellpadding='8' style='border-collapse:collapse;width:100%;font-size:13px'>"
-        "<tr style='background:#222;color:#fff'><th>Feed</th><th>Status</th><th>Rows vs normal</th>"
+        "<tr style='background:#111111;color:#F7F5F0'><th>Feed</th><th>Status</th><th>Rows vs normal</th>"
         "<th>Blanks</th><th>Late</th><th>What happened</th><th>What to do</th></tr>"
         f"{rows}</table></body></html>"
     )
@@ -297,10 +315,11 @@ def build_html(results):
 # THE PAGE
 # ---------------------------------------------------------------
 def main():
-    st.set_page_config(page_title="Madison: Morning Feed Check", page_icon="📋", layout="wide")
-    st.title("Madison: Morning Vendor Feed Check")
+    st.set_page_config(page_title="FeedCheck: Morning Feed Check", page_icon="🏏", layout="wide")
+    st.markdown(BRAND_CSS, unsafe_allow_html=True)
+    st.markdown(f"<div class='fc-head'>{LOGO_SVG}<div class='fc-word'>FeedCheck</div></div><div class='fc-tag'>Ready, said plainly.</div>", unsafe_allow_html=True)
     st.write(
-        "Upload last night's vendor feed numbers. Madison checks each feed against its normal pattern "
+        "Upload last night's vendor feed numbers. FeedCheck checks each feed against its normal pattern "
         "and tells you in plain English which ones to fix before the trading desk opens."
     )
 
@@ -313,7 +332,7 @@ def main():
             "- **blank_percent**: percent of fields that are empty (0 to 100)\n"
             "- **hours_late**: hours later than usual it arrived (0 if on time)"
         )
-        st.download_button("Download the blank template", TEMPLATE_CSV, "madison_template.csv", "text/csv")
+        st.download_button("Download the blank template", TEMPLATE_CSV, "feedcheck_template.csv", "text/csv")
 
     uploaded = st.file_uploader("Step 1: Upload your feed file (CSV)", type=["csv"])
     use_sample = st.button("Or try it with sample data")
@@ -355,20 +374,20 @@ def main():
         st.info("The AI explanation service was not available, so these results use simple rule-based messages. Reason: " + reason)
 
     c1, c2, c3 = st.columns(3)
-    c1.metric("Critical", crit)
-    c2.metric("Warning", warn)
-    c3.metric("OK", good)
+    c1.metric("✕ STOP (Critical)", crit)
+    c2.metric("! CHECK (Warning)", warn)
+    c3.metric("✓ READY (OK)", good)
 
-    with st.expander("What does Madison check? (click to open)"):
-        st.write("Madison checks three things for every feed:")
+    with st.expander("What does FeedCheck check? (click to open)"):
+        st.write("FeedCheck checks three things for every feed:")
         st.write("- **Row count** against the feed's normal size. Warning if down more than 20%, Critical if down more than 50%.")
         st.write("- **Blank fields.** Warning above 5% blank, Critical above 20% blank.")
         st.write("- **Arrival time.** Warning if more than 1 hour late, Critical if more than 4 hours late.")
-        st.write("A feed gets the worst status it earns on any of the three. Madison checks whole feeds, not individual records.")
+        st.write("A feed gets the worst status it earns on any of the three. FeedCheck checks whole feeds, not individual records.")
 
     st.subheader("Results, worst first")
     for r in results:
-        title = f"{r['final_status']}: {r['feed']}"
+        title = f"{LABEL[r['final_status']]}: {r['feed']}"
         box = {"CRITICAL": st.error, "WARNING": st.warning, "OK": st.success}[r["final_status"]]
         box(title)
         if r["final_status"] != "OK":
